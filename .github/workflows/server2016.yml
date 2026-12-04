@@ -32,15 +32,41 @@ jobs:
           $env:NODEDECK_SMOKE_LOG = Join-Path $env:RUNNER_TEMP 'nodedeck-compatibility.log'
           $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'nodedeck-isolated-profile'
           New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
-          $app = Start-Process -FilePath "$target\NodeDeckSSH.exe" -ArgumentList '--smoke-test' -PassThru
-          if (-not $app.WaitForExit(60000)) {
-            Stop-Process -Id $app.Id -Force
-            throw 'Application startup timed out.'
-          }
-          if (Test-Path $env:NODEDECK_SMOKE_LOG) { Get-Content $env:NODEDECK_SMOKE_LOG }
-          if ($app.ExitCode -ne 0) { throw 'Application startup failed.' }
-          if (-not (Test-Path $env:NODEDECK_SMOKE_LOG) -or -not (Select-String -Path $env:NODEDECK_SMOKE_LOG -SimpleMatch 'NODEDECK_SMOKE_OK')) {
-            throw 'Smoke test did not finish.'
+          $app = $null
+          try {
+            $app = Start-Process -FilePath "$target\NodeDeckSSH.exe" -ArgumentList '--smoke-test' -WorkingDirectory $target -PassThru
+            if (-not $app.WaitForExit(60000)) {
+              Write-Host "TIMEOUT: PID=$($app.Id), title=$($app.MainWindowTitle)"
+              Get-Process | Where-Object { $_.ProcessName -match 'NodeDeck|WerFault' } | Select-Object Id, ProcessName, MainWindowTitle | Format-List
+              # Preserve any native loader error dialog before stopping the process.
+              try {
+                Add-Type -AssemblyName System.Windows.Forms
+                Add-Type -AssemblyName System.Drawing
+                $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
+                $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+                $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+                try {
+                  $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+                  $bitmap.Save((Join-Path $env:RUNNER_TEMP 'nodedeck-timeout.png'))
+                } finally { $graphics.Dispose(); $bitmap.Dispose() }
+              } catch { Write-Warning "Screenshot failed: $_" }
+              throw 'Application startup timed out. See the log below and diagnostic artifact.'
+            }
+            if ($app.ExitCode -ne 0) { throw "Application startup failed: exit code $($app.ExitCode)" }
+            if (-not (Test-Path $env:NODEDECK_SMOKE_LOG) -or -not (Select-String -Path $env:NODEDECK_SMOKE_LOG -SimpleMatch 'NODEDECK_SMOKE_OK')) {
+              throw 'Smoke test did not finish.'
+            }
+          } finally {
+            Write-Host '===== NODEDECK STARTUP LOG ====='
+            if (Test-Path $env:NODEDECK_SMOKE_LOG) {
+              Get-Content $env:NODEDECK_SMOKE_LOG
+            } else {
+              Write-Host 'No startup log: failure may have occurred before launcher.py ran.'
+            }
+            if ($app -and -not $app.HasExited) {
+              Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+            }
+            Get-ChildItem $target -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize | Out-File (Join-Path $env:RUNNER_TEMP 'nodedeck-installed-files.txt')
           }
           .venv-server2016\Scripts\python.exe -m pip freeze | Set-Content installer\build-packages.txt
           Get-FileHash installer\NodeDeckSSH-Server2016-Setup.exe | Format-List | Out-File installer\sha256.txt
@@ -49,3 +75,13 @@ jobs:
           name: NodeDeckSSH-Server2016-Setup
           path: installer/
           if-no-files-found: error
+      - name: Preserve startup diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NodeDeckSSH-Startup-Diagnostics
+          path: |
+            ${{ runner.temp }}/nodedeck-compatibility.log
+            ${{ runner.temp }}/nodedeck-timeout.png
+            ${{ runner.temp }}/nodedeck-installed-files.txt
+          if-no-files-found: warn
