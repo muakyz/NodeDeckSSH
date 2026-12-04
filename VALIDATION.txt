@@ -1,0 +1,8 @@
+Base: muakyz/NodeDeckSSH v0.10.4, commit prefix 285335f
+Uploaded installer SHA256 matched GitHub release asset.
+PASS: all Python source syntax; workflow YAML parse
+PASS: pinned dependency resolution for Windows x64 / CPython 3.11
+PASS: known kernel32 SetThreadDescription/GetThreadDescription static import scan of downloaded Windows dependency wheels
+PASS: main-window offscreen startup with pinned application dependencies on Linux / Python 3.11 / Qt 6.5.3
+NOT RUN: Windows installer compilation, Windows startup, Server 2016 acceptance, SSH/SFTP/KeePass live connection tests
+GitHub workflow runs packaging verification and a Server 2022 smoke test before exporting its installer artifact.

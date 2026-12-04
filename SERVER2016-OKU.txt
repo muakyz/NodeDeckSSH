@@ -1,0 +1,50 @@
+NODEDECK SSH — SERVER 2016 DENEME DERLEMESİ
+
+Bu ZIP kaynak kod ve derleme dosyalarıdır; hazır Setup EXE içermez.
+Taban: GitHub muakyz/NodeDeckSSH v0.10.4 (285335f).
+Kullanıcının gönderdiği Setup SHA256:
+bb4b85f18b920a50f891d8a91e8e24260f49fc3a495e1edb77607192f70a4992
+Bu değer yayınlanan v0.10.4 Setup ile aynı.
+
+GITHUB ÜZERİNDEN SETUP ÜRETME
+1. Bu klasörün İÇERİĞİNİ NodeDeckSSH deponuza aktarın.
+   .github/workflows/server2016.yml dahil olmalıdır.
+2. Actions > Server 2016 compatibility setup > Run workflow.
+3. Başarılı çalışmanın Artifacts bölümünden
+   NodeDeckSSH-Server2016-Setup dosyasını indirin.
+4. İçindeki NodeDeckSSH-Server2016-Setup.exe dosyasını sunucuya taşıyın.
+Bu iş akışı sürüm yayınlamaz ve otomatik güncelleme adresini değiştirmez.
+
+SUNUCUDA KURULUM
+Yalnızca NodeDeck SSH kurulur. Python / Visual C++ kurulumu çalıştırılmaz.
+Gerekli Visual C++ DLL'leri uygulama klasöründe bulunur; sistem klasörlerine
+DLL kopyalanmaz. Varsayılan tüm kullanıcılar kurulumu yönetici yetkisi ister
+ve Program Files\NodeDeck SSH kullanır. Kurulumda yalnızca geçerli kullanıcı
+seçeneği de vardır. /ALLUSERS ve /CURRENTUSER sessiz kurulum seçenekleridir.
+Mevcut AppData kurulumu elle taşınmaz/silinmez. İki farklı kapsamda kurulursa
+iki kaldırma kaydı olabilir; eski kapsamın kısayolu eski EXE'yi açabilir.
+Denemede yeni Program Files klasöründeki EXE'yi çalıştırın.
+
+Program dosyaları ortak; profiller, kasa ve tercihler kullanıcı başına ayrıdır.
+KeePass eşleştirmesi de ilgili Windows kullanıcısında yapılır.
+
+DEĞİŞİKLİKLER
+- Ayrı Python 3.11 x64 + PySide6/Qt 6.5.3 derlemesi.
+- Ayrı sabitlenmiş requirements-server2016.txt; normal derleme korunur.
+- Visual Studio'nun x64 CRT dosyaları uygulamaya dahil edilir.
+- Eksik CRT / bilinen statik SetThreadDescription importu bulunursa derleme durur.
+- Server 2016 yerel CMD terminali için WinPTY seçilir (ConPTY yerine).
+- Program Files / tüm kullanıcılar kurulum seçeneği.
+
+DOĞRULAMA SINIRI
+Bu paket Windows Server 2016 üzerinde çalıştırılmadı. Qt 6.5'in resmi minimum
+Windows tabanı da 1809'dur; 1607 için bu paket bir uyumluluk adayıdır,
+resmi destek/garanti değildir. GitHub testi Windows Server 2022 üzerinde yapılır.
+Sunucuda açılış, SSH oturumu, SFTP, KeePass ve yerel CMD denenmelidir.
+Qt sürümünü düşürmek eski bileşen kullanmak anlamına gelir; bu ayrı aday,
+genel güncelleme kanalına otomatik yayımlanmaz.
+
+YEREL DERLEME (SUNUCUDA DEĞİL, GELİŞTİRME PC'SİNDE)
+Python 3.11 x64, Inno Setup 6 ve Visual Studio C++ araçları bulunan Windows
+bilgisayarda build_server2016.bat çalıştırın. CRT dizini otomatik bulunamazsa
+NODEDECK_CRT_DIR değişkenini lisanslı x64 Microsoft.VC143.CRT klasörüne ayarlayın.

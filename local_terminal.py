@@ -1,6 +1,7 @@
 """Interactive Windows console hosted in the embedded terminal."""
 from preferences import tr
 import os
+import sys
 from PySide6.QtCore import QObject, Signal
 
 
@@ -21,8 +22,10 @@ class LocalTerminal(QObject):
             if self.stopping:
                 return
             from winpty import PtyProcess
+            # Server 2016 predates ConPTY; use the bundled WinPTY backend.
+            backend = 1 if sys.platform == "win32" and sys.getwindowsversion().build < 17763 else None
             self.process = PtyProcess.spawn(
-                [os.environ.get("COMSPEC", "cmd.exe")], dimensions=self.dimensions,
+                [os.environ.get("COMSPEC", "cmd.exe")], dimensions=self.dimensions, backend=backend,
             )
             if self.stopping:
                 self.process.close()
