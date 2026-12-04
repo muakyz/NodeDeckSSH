@@ -57,7 +57,7 @@ def main():
         shutil.copy2(library, app / library.name)
         shutil.copy2(library, app / '_internal' / library.name)
     run(python, 'verify_server2016_bundle.py', app)
-    (app / 'BUILD-INFO.txt').write_text('NodeDeck SSH 0.10.4 Server 2016 candidate\nPython: ' + sys.version + '\nCRT source: ' + str(crt) + '\nServer 2016 acceptance test required.\n', encoding='utf-8')
+    (app / 'BUILD-INFO.txt').write_text('NodeDeck SSH 0.10.5 Server 2016 candidate\nPython: ' + sys.version + '\nCRT source: ' + str(crt) + '\nServer 2016 acceptance test required.\n', encoding='utf-8')
     iscc = shutil.which('ISCC.exe')
     if not iscc:
         for var in ('ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'):
