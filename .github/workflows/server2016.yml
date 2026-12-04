@@ -1,0 +1,51 @@
+name: Server 2016 compatibility setup
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Build application with bundled runtime
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version=6.7.3 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Build-machine Inno Setup installation failed.' }
+          }
+          python build_server2016.py
+          if ($LASTEXITCODE -ne 0) { throw 'Compatibility build failed.' }
+      - name: Test installed application on build runner
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'NodeDeck-Compatibility-Test'
+          $setup = Start-Process -FilePath "$PWD\installer\NodeDeckSSH-Server2016-Setup.exe" -ArgumentList @('/ALLUSERS', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"") -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Installer failed.' }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:NODEDECK_SMOKE_LOG = Join-Path $env:RUNNER_TEMP 'nodedeck-compatibility.log'
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'nodedeck-isolated-profile'
+          New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
+          $app = Start-Process -FilePath "$target\NodeDeckSSH.exe" -ArgumentList '--smoke-test' -PassThru
+          if (-not $app.WaitForExit(60000)) {
+            Stop-Process -Id $app.Id -Force
+            throw 'Application startup timed out.'
+          }
+          if (Test-Path $env:NODEDECK_SMOKE_LOG) { Get-Content $env:NODEDECK_SMOKE_LOG }
+          if ($app.ExitCode -ne 0) { throw 'Application startup failed.' }
+          if (-not (Test-Path $env:NODEDECK_SMOKE_LOG) -or -not (Select-String -Path $env:NODEDECK_SMOKE_LOG -SimpleMatch 'NODEDECK_SMOKE_OK')) {
+            throw 'Smoke test did not finish.'
+          }
+          .venv-server2016\Scripts\python.exe -m pip freeze | Set-Content installer\build-packages.txt
+          Get-FileHash installer\NodeDeckSSH-Server2016-Setup.exe | Format-List | Out-File installer\sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NodeDeckSSH-Server2016-Setup
+          path: installer/
+          if-no-files-found: error
